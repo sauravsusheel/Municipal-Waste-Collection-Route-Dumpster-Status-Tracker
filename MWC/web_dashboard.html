@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Municipal Waste Collection Route &amp; Dumpster Status Tracker</title>
+  <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-header: #0b1324;
+      --bg-surface: #1e293b;
+      --bg-elevated: #263348;
+      --bg-hover: #334155;
+      --border: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --accent-primary: #2563eb;
+      --accent-primary-hover: #1d4ed8;
+      --accent-green: #10b981;
+      --accent-green-hover: #059669;
+      --accent-amber: #f59e0b;
+      --accent-red: #dc2626;
+      --accent-red-hover: #b91c1c;
+      --row-critical-bg: #fadbd8;
+      --row-critical-fg: #7b1e26;
+      --row-completed-bg: #d5f5e3;
+      --row-completed-fg: #14532d;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    /* Header */
+    .header {
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(180px, 1fr));
+      gap: 14px;
+      padding: 14px 20px 8px;
+    }
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--accent-blue);
+      padding: 12px 14px;
+      border-radius: 4px;
+    }
+    .kpi-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+    }
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 4px 0 2px;
+      color: var(--text-primary);
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--accent-blue);
+    }
+
+    /* Workspace Layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 14px;
+      padding: 8px 20px 20px;
+      min-height: calc(100vh - 175px);
+    }
+    @media (max-width: 1050px) {
+      .workspace { grid-template-columns: 1fr; }
+      .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Tabs */
+    .tab-bar {
+      display: flex;
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 8px 0;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: none;
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      border-radius: 4px 4px 0 0;
+    }
+    .tab-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .tab-btn.active { background: var(--accent-primary); color: #fff; }
+
+    .tab-content { padding: 14px; display: none; flex: 1; overflow: auto; }
+    .tab-content.active { display: flex; flex-direction: column; }
+
+    /* Mode banner */
+    .mode-banner {
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 3px;
+      margin-bottom: 12px;
+      background: #1e3a8a;
+      color: #dbeafe;
+    }
+
+    /* Form Controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 135px 1fr;
+      gap: 8px 10px;
+      align-items: center;
+    }
+    .form-grid label {
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+    input, select {
+      width: 100%;
+      padding: 6px 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 3px;
+      font-family: inherit;
+      font-size: 12px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent-blue);
+    }
+    input[readonly] {
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+    }
+
+    /* Fill Level Box */
+    .fill-card {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px;
+      background: var(--bg-surface);
+    }
+    .fill-card-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-blue);
+      margin-bottom: 8px;
+    }
+    .fill-sync-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .fill-sync-row input[type="range"] {
+      flex: 1;
+      padding: 0;
+      accent-color: var(--accent-blue);
+    }
+    .fill-sync-row input[type="number"] {
+      width: 68px;
+      text-align: center;
+      font-weight: 700;
+    }
+    .fill-indicator {
+      margin-top: 7px;
+      padding: 5px 8px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .ind-low { background: #064e3b; color: #6ee7b7; }
+    .ind-mod { background: #78350f; color: #fcd34d; }
+    .ind-crit { background: #7f1d1d; color: #fca5a5; }
+
+    /* Buttons */
+    .btn {
+      border: none;
+      border-radius: 3px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-primary { background: var(--accent-primary); color: #fff; }
+    .btn-primary:hover { background: var(--accent-primary-hover); }
+    .btn-success { background: var(--accent-green); color: #052e16; }
+    .btn-success:hover { background: var(--accent-green-hover); color: #fff; }
+    .btn-danger { background: var(--accent-red); color: #fff; }
+    .btn-danger:hover { background: var(--accent-red-hover); }
+    .btn-secondary { background: var(--bg-hover); color: var(--text-primary); font-weight: 600; }
+    .btn-secondary:hover { background: #475569; }
+
+    .btn-grid {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .btn-span-2 { grid-column: span 2; }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 0.9fr 0.8fr auto;
+      gap: 8px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+    @media (max-width: 1200px) {
+      .filter-bar { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* Tables */
+    .table-wrap {
+      flex: 1;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--bg-header);
+      color: var(--accent-blue);
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th:hover { background: var(--bg-hover); color: #fff; }
+    td {
+      padding: 7px 10px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.45);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    tbody tr { cursor: pointer; }
+    tbody tr.row-even { background: #1e293b; color: var(--text-primary); }
+    tbody tr.row-odd { background: #233044; color: var(--text-primary); }
+    tbody tr.row-critical { background: var(--row-critical-bg); color: var(--row-critical-fg); font-weight: 600; }
+    tbody tr.row-completed { background: var(--row-completed-bg); color: var(--row-completed-fg); font-weight: 600; }
+    tbody tr:hover { outline: 2px solid var(--accent-blue); outline-offset: -2px; }
+    tbody tr.selected { outline: 2px solid #ffffff; outline-offset: -2px; }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 11px;
+    }
+    .legend-items { display: flex; gap: 8px; flex-wrap: wrap; }
+    .legend-chip {
+      padding: 3px 8px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+
+    /* Analytics Bars */
+    .chart-box {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 12px;
+    }
+    .chart-row {
+      display: grid;
+      grid-template-columns: 200px 1fr 55px;
+      align-items: center;
+      gap: 10px;
+      margin: 7px 0;
+      font-size: 12px;
+    }
+    .bar-track {
+      height: 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; }
+
+    /* Toast / Alert */
+    .toast-area {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 380px;
+    }
+    .toast {
+      padding: 10px 14px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+      border-left: 4px solid;
+    }
+    .toast-info { background: #1e3a8a; color: #eff6ff; border-color: #38bdf8; }
+    .toast-warn { background: #78350f; color: #fef3c7; border-color: #f59e0b; }
+    .toast-error { background: #7f1d1d; color: #fee2e2; border-color: #ef4444; }
+    .toast-success { background: #064e3b; color: #d1fae5; border-color: #10b981; }
+
+    /* Modal Confirm */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: min(440px, 92vw);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    }
+    .modal-box h3 { margin: 0 0 8px; font-size: 15px; color: var(--accent-blue); }
+    .modal-box p { margin: 0 0 16px; color: var(--text-secondary); white-space: pre-line; line-height: 1.45; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div>
+      <h1>Municipal Waste Collection Route &amp; Dumpster Status Tracker</h1>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-secondary" onclick="refreshAll()">Refresh Data</button>
+    </div>
+  </header>
+
+  <section class="kpi-strip">
+    <div class="kpi-card" style="border-left-color: #38bdf8;">
+      <div class="kpi-title">Total Dumpsters</div>
+      <div class="kpi-value" id="kpiTotalDumpsters">0</div>
+      <div class="kpi-sub" style="color: #38bdf8;">Monitored civic bins</div>
+    </div>
+    <div class="kpi-card" id="kpiCriticalCard" style="border-left-color: #ef4444;">
+      <div class="kpi-title">Critical Dumpsters (&ge;80%)</div>
+      <div class="kpi-value" id="kpiCriticalDumpsters">0</div>
+      <div class="kpi-sub" id="kpiCriticalSub" style="color: #ef4444;">High-fill alert queue</div>
+    </div>
+    <div class="kpi-card" style="border-left-color: #f59e0b;">
+      <div class="kpi-title">Active Trucks</div>
+      <div class="kpi-value" id="kpiActiveTrucks">0</div>
+      <div class="kpi-sub" style="color: #f59e0b;">Registered municipal vehicles</div>
+    </div>
+    <div class="kpi-card" style="border-left-color: #10b981;">
+      <div class="kpi-title">Total Waste Collected</div>
+      <div class="kpi-value" id="kpiTotalWaste">0.0 kg</div>
+      <div class="kpi-sub" style="color: #10b981;">Logged collection weight</div>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <!-- Left Control Panel -->
+    <section class="panel">
+      <div class="tab-bar" id="leftTabs">
+        <button class="tab-btn active" data-tab="left-dispatch">Route Dispatch</button>
+        <button class="tab-btn" data-tab="left-dumpsters">Dumpsters</button>
+        <button class="tab-btn" data-tab="left-fleet">Trucks &amp; Fleet</button>
+      </div>
+
+      <!-- Dispatch Tab -->
+      <div class="tab-content active" id="left-dispatch">
+        <div class="mode-banner" id="dispatchModeBanner">MODE: NEW COLLECTION TRIP</div>
+        <div class="form-grid">
+          <label for="tripDumpster">Dumpster Selector:</label>
+          <select id="tripDumpster"></select>
+
+          <label for="tripWard">Zone / Ward:</label>
+          <select id="tripWard"></select>
+
+          <label for="tripDriver">Driver Name:</label>
+          <select id="tripDriver"></select>
+
+          <label for="tripPlate">Truck Plate No:</label>
+          <input id="tripPlate" readonly />
+
+          <label for="tripPhone">Driver Phone:</label>
+          <input id="tripPhone" readonly />
+
+          <label for="tripDate">Trip Date:</label>
+          <input id="tripDate" type="date" />
+
+          <label for="tripWeight">Weight Collected (kg):</label>
+          <input id="tripWeight" type="number" min="0" step="0.1" value="0.0" />
+
+          <label for="tripStatus">Trip Status:</label>
+          <select id="tripStatus">
+            <option value="Scheduled">Scheduled</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+            <option value="Overdue">Overdue</option>
+          </select>
+        </div>
+
+        <div class="fill-card">
+          <div class="fill-card-title">Selected Dumpster Fill Level (0% &ndash; 100%)</div>
+          <div class="fill-sync-row">
+            <input id="dispatchFillRange" type="range" min="0" max="100" value="0" />
+            <input id="dispatchFillSpin" type="number" min="0" max="100" value="0" />
+          </div>
+          <div class="fill-indicator ind-low" id="dispatchFillIndicator">0% NORMAL (&lt;50%)</div>
+          <button class="btn btn-secondary" style="width:100%; margin-top:8px;" onclick="saveQuickFill()">Save Fill % Update</button>
+        </div>
+
+        <div class="btn-grid">
+          <button class="btn btn-primary" onclick="addTrip()">Schedule / Add Trip</button>
+          <button class="btn btn-secondary" onclick="updateTrip()">Update Selected Trip</button>
+          <button class="btn btn-success btn-span-2" onclick="markClearedFromDispatch()">&#10003; Mark Dumpster Cleared</button>
+          <button class="btn btn-danger" onclick="deleteTrip()">Delete Trip</button>
+          <button class="btn btn-secondary" onclick="resetDispatchForm()">Clear Form</button>
+        </div>
+      </div>
+
+      <!-- Dumpsters Tab -->
+      <div class="tab-content" id="left-dumpsters">
+        <div class="mode-banner" id="dumpsterModeBanner" style="background:#065f46; color:#d1fae5;">MODE: ADD NEW DUMPSTER</div>
+        <div class="form-grid">
+          <label for="dLocation">Dumpster Location:</label>
+          <input id="dLocation" placeholder="e.g., Devanahalli Market Gate" />
+
+          <label for="dWard">Zone / Ward:</label>
+          <input id="dWard" list="wardOptions" placeholder="Select or type ward" />
+          <datalist id="wardOptions"></datalist>
+
+          <label for="dCapacity">Capacity (kg):</label>
+          <input id="dCapacity" type="number" min="1" step="0.1" value="500.0" />
+
+          <label for="dLastCleared">Last Cleared Date:</label>
+          <input id="dLastCleared" type="date" />
+        </div>
+
+        <div class="fill-card">
+          <div class="fill-card-title">Dumpster Fill Level (0% &ndash; 100%)</div>
+          <div class="fill-sync-row">
+            <input id="dumpsterFillRange" type="range" min="0" max="100" value="0" />
+            <input id="dumpsterFillSpin" type="number" min="0" max="100" value="0" />
+          </div>
+          <div class="fill-indicator ind-low" id="dumpsterFillIndicator">0% NORMAL (&lt;50%)</div>
+        </div>
+
+        <div class="btn-grid">
+          <button class="btn btn-primary" onclick="addDumpster()">Add Dumpster</button>
+          <button class="btn btn-secondary" onclick="updateDumpster()">Update Dumpster</button>
+          <button class="btn btn-success btn-span-2" onclick="markClearedFromDumpster()">&#10003; Mark Selected Cleared</button>
+          <button class="btn btn-danger" onclick="deleteDumpster()">Delete Dumpster</button>
+          <button class="btn btn-secondary" onclick="resetDumpsterForm()">Clear Form</button>
+        </div>
+      </div>
+
+      <!-- Fleet Tab -->
+      <div class="tab-content" id="left-fleet">
+        <div class="mode-banner" id="truckModeBanner" style="background:#78350f; color:#fef3c7;">MODE: REGISTER NEW TRUCK / DRIVER</div>
+        <div class="form-grid">
+          <label for="tPlate">Truck Plate No:</label>
+          <input id="tPlate" placeholder="e.g., KA-01-G-4821" />
+
+          <label for="tDriver">Driver Name:</label>
+          <input id="tDriver" placeholder="e.g., Ramesh Gowda" />
+
+          <label for="tPhone">Driver Phone:</label>
+          <input id="tPhone" placeholder="10-digit mobile number" />
+        </div>
+        <p style="color:var(--text-muted); font-size:11px; margin:12px 0;">
+          Plate numbers must be unique. Phone must be a valid 10-digit Indian mobile number starting with 6&ndash;9.
+        </p>
+        <div class="btn-grid">
+          <button class="btn btn-primary" onclick="addTruck()">Register Truck</button>
+          <button class="btn btn-secondary" onclick="updateTruck()">Update Truck</button>
+          <button class="btn btn-danger" onclick="deleteTruck()">Delete Truck</button>
+          <button class="btn btn-secondary" onclick="resetTruckForm()">Clear Form</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Roster & Analytics Panel -->
+    <section class="panel">
+      <div class="tab-bar" id="rightTabs">
+        <button class="tab-btn active" data-tab="right-roster">Municipal Collection Roster</button>
+        <button class="tab-btn" data-tab="right-dumpsters">Dumpsters Inventory</button>
+        <button class="tab-btn" data-tab="right-fleet">Fleet &amp; Drivers</button>
+        <button class="tab-btn" data-tab="right-analytics">Ward Analytics</button>
+      </div>
+
+      <!-- Roster Tab -->
+      <div class="tab-content active" id="right-roster">
+        <div class="filter-bar">
+          <input id="searchBox" placeholder="Search trip, location, ward, plate, driver..." oninput="loadRosterOnly()" />
+          <select id="filterWard" onchange="loadRosterOnly()"></select>
+          <select id="filterDriver" onchange="loadRosterOnly()"></select>
+          <select id="filterStatus" onchange="loadRosterOnly()">
+            <option value="All Statuses">All Statuses</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+            <option value="Overdue">Overdue</option>
+          </select>
+          <button class="btn btn-secondary" onclick="resetFilters()">Reset</button>
+        </div>
+
+        <div class="table-wrap">
+          <table id="rosterTable">
+            <thead>
+              <tr>
+                <th data-col="trip_id" data-num="1">Trip ID</th>
+                <th data-col="ward_no">Ward / Zone</th>
+                <th data-col="location">Dumpster Location</th>
+                <th data-col="current_fill_pct" data-num="1">Fill %</th>
+                <th data-col="capacity_kg" data-num="1">Capacity (kg)</th>
+                <th data-col="plate_no">Truck Plate</th>
+                <th data-col="driver_name">Driver Name</th>
+                <th data-col="trip_date">Trip Date</th>
+                <th data-col="waste_weight_collected" data-num="1">Weight Collected (kg)</th>
+                <th data-col="status">Status</th>
+                <th data-col="last_cleared">Last Cleared</th>
+              </tr>
+            </thead>
+            <tbody id="rosterBody"></tbody>
+          </table>
+        </div>
+
+        <div class="legend-bar">
+          <div class="legend-items">
+            <span class="legend-chip" style="background:var(--row-critical-bg); color:var(--row-critical-fg);">Critical Dumpster (&ge;80%)</span>
+            <span class="legend-chip" style="background:var(--row-completed-bg); color:var(--row-completed-fg);">Completed Trip</span>
+            <span class="legend-chip" style="background:#233044; color:var(--text-primary);">Scheduled / Active</span>
+          </div>
+          <span id="rosterCount" style="color:var(--text-muted);">Showing 0 collection trip(s)</span>
+        </div>
+      </div>
+
+      <!-- Dumpsters Table Tab -->
+      <div class="tab-content" id="right-dumpsters">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Ward / Zone</th>
+                <th>Location</th>
+                <th>Capacity (kg)</th>
+                <th>Fill %</th>
+                <th>Last Cleared</th>
+                <th>Condition</th>
+              </tr>
+            </thead>
+            <tbody id="dumpstersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Fleet Table Tab -->
+      <div class="tab-content" id="right-fleet">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Truck ID</th>
+                <th>Truck Plate No</th>
+                <th>Driver Name</th>
+                <th>Contact Phone</th>
+                <th>Assigned Trips</th>
+                <th>Total Hauled (kg)</th>
+              </tr>
+            </thead>
+            <tbody id="fleetBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Analytics Tab -->
+      <div class="tab-content" id="right-analytics">
+        <div class="table-wrap" style="max-height: 280px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Ward / Zone</th>
+                <th>Dumpsters</th>
+                <th>Critical (&ge;80%)</th>
+                <th>Avg Fill %</th>
+                <th>Total Capacity (kg)</th>
+                <th>Trips</th>
+                <th>Collected (kg)</th>
+              </tr>
+            </thead>
+            <tbody id="analyticsBody"></tbody>
+          </table>
+        </div>
+        <div class="chart-box">
+          <div style="font-size:12px; font-weight:700; color:var(--accent-blue); margin-bottom:8px;">Average Fill Level by Ward / Zone</div>
+          <div id="analyticsChart"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast-area" id="toastArea"></div>
+
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal-box">
+      <h3 id="modalTitle">Confirm Action</h3>
+      <p id="modalBody"></p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="modalCancel">Cancel</button>
+        <button class="btn btn-primary" id="modalConfirm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = {
+      dumpsters: [],
+      trucks: [],
+      wards: [],
+      roster: [],
+      analytics: [],
+      selectedTripId: null,
+      selectedDumpsterId: null,
+      selectedTruckId: null,
+      sortCol: "trip_id",
+      sortDesc: true
+    };
+
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+
+    function showToast(msg, type = "info") {
+      const area = document.getElementById("toastArea");
+      const el = document.createElement("div");
+      el.className = `toast toast-${type}`;
+      el.textContent = msg;
+      area.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    function askConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById("confirmModal");
+        document.getElementById("modalTitle").textContent = title;
+        document.getElementById("modalBody").textContent = message;
+        modal.classList.add("open");
+
+        const cleanup = (ans) => {
+          modal.classList.remove("open");
+          document.getElementById("modalCancel").onclick = null;
+          document.getElementById("modalConfirm").onclick = null;
+          resolve(ans);
+        };
+        document.getElementById("modalCancel").onclick = () => cleanup(false);
+        document.getElementById("modalConfirm").onclick = () => cleanup(true);
+      });
+    }
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    function setupTabs(barId) {
+      const bar = document.getElementById(barId);
+      bar.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => activateTab(barId, btn.dataset.tab));
+      });
+    }
+
+    function activateTab(barId, targetId) {
+      const bar = document.getElementById(barId);
+      const panel = bar.parentElement;
+      bar.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === targetId));
+      panel.querySelectorAll(".tab-content").forEach((c) => c.classList.toggle("active", c.id === targetId));
+    }
+
+    function bindFillPair(rangeId, spinId, indicatorId) {
+      const range = document.getElementById(rangeId);
+      const spin = document.getElementById(spinId);
+      const ind = document.getElementById(indicatorId);
+
+      const updateBadge = (val) => {
+        const n = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+        if (n >= 80) {
+          ind.className = "fill-indicator ind-crit";
+          ind.textContent = `${n}% CRITICAL (≥80%)`;
+        } else if (n >= 50) {
+          ind.className = "fill-indicator ind-mod";
+          ind.textContent = `${n}% MODERATE (50–79%)`;
+        } else {
+          ind.className = "fill-indicator ind-low";
+          ind.textContent = `${n}% NORMAL (<50%)`;
+        }
+      };
+
+      range.addEventListener("input", () => {
+        spin.value = range.value;
+        updateBadge(range.value);
+      });
+      spin.addEventListener("input", () => {
+        const raw = spin.value.trim();
+        if (raw === "") return;
+        const n = Number(raw);
+        if (!Number.isNaN(n) && n >= 0 && n <= 100) {
+          range.value = String(Math.round(n));
+          updateBadge(n);
+        }
+      });
+
+      return (val) => {
+        const n = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+        range.value = String(n);
+        spin.value = String(n);
+        updateBadge(n);
+      };
+    }
+
+    let setDispatchFill = null;
+    let setDumpsterFill = null;
+
+    async function refreshAll() {
+      try {
+        const params = new URLSearchParams({
+          search: document.getElementById("searchBox").value,
+          ward: document.getElementById("filterWard").value || "All Wards",
+          driver: document.getElementById("filterDriver").value || "All Drivers",
+          status: document.getElementById("filterStatus").value || "All Statuses"
+        });
+        const data = await api(`/api/bootstrap?${params.toString()}`);
+        state.dumpsters = data.dumpsters;
+        state.trucks = data.trucks;
+        state.wards = data.wards;
+        state.roster = data.roster;
+        state.analytics = data.analytics;
+
+        renderKPIs(data.kpis);
+        renderSelectors();
+        renderRoster();
+        renderDumpstersTable();
+        renderFleetTable();
+        renderAnalytics();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function loadRosterOnly() {
+      try {
+        const params = new URLSearchParams({
+          search: document.getElementById("searchBox").value,
+          ward: document.getElementById("filterWard").value || "All Wards",
+          driver: document.getElementById("filterDriver").value || "All Drivers",
+          status: document.getElementById("filterStatus").value || "All Statuses"
+        });
+        const data = await api(`/api/roster?${params.toString()}`);
+        state.roster = data.roster;
+        renderRoster();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    function renderKPIs(k) {
+      document.getElementById("kpiTotalDumpsters").textContent = k.total_dumpsters;
+      document.getElementById("kpiCriticalDumpsters").textContent = k.critical_dumpsters;
+      const critCard = document.getElementById("kpiCriticalCard");
+      const critSub = document.getElementById("kpiCriticalSub");
+      if (k.critical_dumpsters > 0) {
+        critCard.style.borderLeftColor = "#ef4444";
+        critSub.style.color = "#ef4444";
+        critSub.textContent = `${k.critical_dumpsters} bin(s) require immediate clearance`;
+      } else {
+        critCard.style.borderLeftColor = "#10b981";
+        critSub.style.color = "#10b981";
+        critSub.textContent = "All bins below 80% threshold";
+      }
+      document.getElementById("kpiActiveTrucks").textContent = k.active_trucks;
+      document.getElementById("kpiTotalWaste").textContent = `${Number(k.total_waste_collected).toLocaleString("en-IN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
+    }
+
+    function renderSelectors() {
+      const dSel = document.getElementById("tripDumpster");
+      const prevD = dSel.value;
+      dSel.innerHTML = state.dumpsters.map((d) =>
+        `<option value="${d.dumpster_id}">${d.dumpster_id} - ${d.location} (${d.ward_no})</option>`
+      ).join("");
+      if (prevD && state.dumpsters.some((d) => String(d.dumpster_id) === prevD)) {
+        dSel.value = prevD;
+      }
+      syncDispatchFromDumpster();
+
+      const wSel = document.getElementById("tripWard");
+      const prevW = wSel.value;
+      wSel.innerHTML = state.wards.map((w) => `<option value="${w}">${w}</option>`).join("");
+      if (prevW && state.wards.includes(prevW)) wSel.value = prevW;
+
+      document.getElementById("wardOptions").innerHTML = state.wards.map((w) => `<option value="${w}"></option>`).join("");
+
+      const drSel = document.getElementById("tripDriver");
+      const prevDr = drSel.value;
+      drSel.innerHTML = state.trucks.map((t) => `<option value="${t.truck_id}">${t.driver_name}</option>`).join("");
+      if (prevDr && state.trucks.some((t) => String(t.truck_id) === prevDr)) drSel.value = prevDr;
+      syncDispatchDriverFields();
+
+      const fwSel = document.getElementById("filterWard");
+      const prevFw = fwSel.value || "All Wards";
+      fwSel.innerHTML = [`<option value="All Wards">All Wards</option>`, ...state.wards.map((w) => `<option value="${w}">${w}</option>`)].join("");
+      fwSel.value = prevFw;
+
+      const fdSel = document.getElementById("filterDriver");
+      const prevFd = fdSel.value || "All Drivers";
+      const uniqueDrivers = [...new Set(state.trucks.map((t) => t.driver_name))].sort();
+      fdSel.innerHTML = [`<option value="All Drivers">All Drivers</option>`, ...uniqueDrivers.map((n) => `<option value="${n}">${n}</option>`)].join("");
+      fdSel.value = prevFd;
+    }
+
+    function syncDispatchFromDumpster() {
+      const id = Number(document.getElementById("tripDumpster").value);
+      const d = state.dumpsters.find((x) => x.dumpster_id === id);
+      if (!d) return;
+      document.getElementById("tripWard").value = d.ward_no;
+      setDispatchFill(d.current_fill_pct);
+    }
+
+    function syncDispatchDriverFields() {
+      const id = Number(document.getElementById("tripDriver").value);
+      const t = state.trucks.find((x) => x.truck_id === id);
+      document.getElementById("tripPlate").value = t ? t.plate_no : "";
+      document.getElementById("tripPhone").value = t ? t.phone : "";
+    }
+
+    function renderRoster() {
+      const rows = [...state.roster].sort((a, b) => {
+        const va = a[state.sortCol];
+        const vb = b[state.sortCol];
+        const cmp = (typeof va === "number" && typeof vb === "number")
+          ? va - vb
+          : String(va).localeCompare(String(vb), undefined, { numeric: true });
+        return state.sortDesc ? -cmp : cmp;
+      });
+
+      const body = document.getElementById("rosterBody");
+      body.innerHTML = rows.map((r, idx) => {
+        let cls = idx % 2 === 0 ? "row-even" : "row-odd";
+        if (r.current_fill_pct >= 80) cls = "row-critical";
+        else if (r.status === "Completed") cls = "row-completed";
+        if (state.selectedTripId === r.trip_id) cls += " selected";
+
+        return `<tr class="${cls}" onclick="selectRosterRow(${r.trip_id})">
+          <td>${r.trip_id}</td>
+          <td>${r.ward_no}</td>
+          <td>${r.location}</td>
+          <td>${r.current_fill_pct}%</td>
+          <td>${Number(r.capacity_kg).toFixed(1)}</td>
+          <td>${r.plate_no}</td>
+          <td>${r.driver_name}</td>
+          <td>${r.trip_date}</td>
+          <td>${Number(r.waste_weight_collected).toFixed(1)}</td>
+          <td>${r.status}</td>
+          <td>${r.last_cleared}</td>
+        </tr>`;
+      }).join("");
+      document.getElementById("rosterCount").textContent = `Showing ${rows.length} collection trip(s)`;
+    }
+
+    function renderDumpstersTable() {
+      const body = document.getElementById("dumpstersBody");
+      body.innerHTML = state.dumpsters.map((d, idx) => {
+        let cond = "NORMAL";
+        let cls = idx % 2 === 0 ? "row-even" : "row-odd";
+        if (d.current_fill_pct >= 80) { cond = "CRITICAL (≥80%)"; cls = "row-critical"; }
+        else if (d.current_fill_pct === 0) { cond = "CLEARED (0%)"; cls = "row-completed"; }
+        else if (d.current_fill_pct >= 50) { cond = "MODERATE"; }
+        return `<tr class="${cls}" onclick="selectDumpsterRow(${d.dumpster_id})">
+          <td>${d.dumpster_id}</td>
+          <td>${d.ward_no}</td>
+          <td>${d.location}</td>
+          <td>${Number(d.capacity_kg).toFixed(1)}</td>
+          <td>${d.current_fill_pct}%</td>
+          <td>${d.last_cleared}</td>
+          <td>${cond}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderFleetTable() {
+      const body = document.getElementById("fleetBody");
+      body.innerHTML = state.trucks.map((t, idx) => {
+        const cls = idx % 2 === 0 ? "row-even" : "row-odd";
+        return `<tr class="${cls}" onclick="selectTruckRow(${t.truck_id})">
+          <td>${t.truck_id}</td>
+          <td>${t.plate_no}</td>
+          <td>${t.driver_name}</td>
+          <td>${t.phone}</td>
+          <td>${t.trip_count}</td>
+          <td>${Number(t.total_hauled_kg).toFixed(1)}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderAnalytics() {
+      document.getElementById("analyticsBody").innerHTML = state.analytics.map((a, idx) => {
+        const avg = Number(a.avg_fill_pct || 0);
+        const cls = a.critical_count > 0 ? "row-critical" : (avg < 40 ? "row-completed" : (idx % 2 === 0 ? "row-even" : "row-odd"));
+        return `<tr class="${cls}">
+          <td>${a.ward_no}</td>
+          <td>${a.dumpster_count}</td>
+          <td>${a.critical_count}</td>
+          <td>${avg.toFixed(1)}%</td>
+          <td>${Number(a.total_capacity_kg || 0).toFixed(1)}</td>
+          <td>${a.trip_count}</td>
+          <td>${Number(a.total_collected_kg || 0).toFixed(1)}</td>
+        </tr>`;
+      }).join("");
+
+      document.getElementById("analyticsChart").innerHTML = state.analytics.map((a) => {
+        const avg = Number(a.avg_fill_pct || 0);
+        const color = avg >= 80 ? "#dc2626" : (avg >= 50 ? "#f59e0b" : "#10b981");
+        return `<div class="chart-row">
+          <div style="text-align:right; color:var(--text-secondary); font-weight:600;">${a.ward_no}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, avg)}%; background:${color};"></div></div>
+          <div style="font-weight:700;">${avg.toFixed(1)}%</div>
+        </div>`;
+      }).join("");
+    }
+
+    function selectRosterRow(tripId) {
+      const r = state.roster.find((x) => x.trip_id === tripId);
+      if (!r) return;
+      state.selectedTripId = tripId;
+      document.getElementById("dispatchModeBanner").textContent = `MODE: EDITING TRIP #${tripId}`;
+      document.getElementById("tripDumpster").value = String(r.dumpster_id);
+      document.getElementById("tripWard").value = r.ward_no;
+      document.getElementById("tripDriver").value = String(r.truck_id);
+      syncDispatchDriverFields();
+      document.getElementById("tripDate").value = r.trip_date;
+      document.getElementById("tripWeight").value = Number(r.waste_weight_collected).toFixed(1);
+      document.getElementById("tripStatus").value = r.status;
+      setDispatchFill(r.current_fill_pct);
+      loadDumpsterIntoEditor(r.dumpster_id);
+      renderRoster();
+    }
+
+    function loadDumpsterIntoEditor(dumpsterId) {
+      const d = state.dumpsters.find((x) => x.dumpster_id === dumpsterId);
+      if (!d) return;
+      state.selectedDumpsterId = d.dumpster_id;
+      document.getElementById("dumpsterModeBanner").textContent = `MODE: EDITING DUMPSTER #${d.dumpster_id}`;
+      document.getElementById("dLocation").value = d.location;
+      document.getElementById("dWard").value = d.ward_no;
+      document.getElementById("dCapacity").value = Number(d.capacity_kg).toFixed(1);
+      document.getElementById("dLastCleared").value = d.last_cleared;
+      setDumpsterFill(d.current_fill_pct);
+    }
+
+    function selectDumpsterRow(dumpsterId) {
+      loadDumpsterIntoEditor(dumpsterId);
+      activateTab("leftTabs", "left-dumpsters");
+    }
+
+    function selectTruckRow(truckId) {
+      const t = state.trucks.find((x) => x.truck_id === truckId);
+      if (!t) return;
+      state.selectedTruckId = truckId;
+      document.getElementById("truckModeBanner").textContent = `MODE: EDITING TRUCK #${truckId}`;
+      document.getElementById("tPlate").value = t.plate_no;
+      document.getElementById("tDriver").value = t.driver_name;
+      document.getElementById("tPhone").value = t.phone;
+      activateTab("leftTabs", "left-fleet");
+    }
+
+    function resetDispatchForm() {
+      state.selectedTripId = null;
+      document.getElementById("dispatchModeBanner").textContent = "MODE: NEW COLLECTION TRIP";
+      document.getElementById("tripDate").value = todayISO();
+      document.getElementById("tripWeight").value = "0.0";
+      document.getElementById("tripStatus").value = "Scheduled";
+      renderRoster();
+    }
+
+    function resetDumpsterForm() {
+      state.selectedDumpsterId = null;
+      document.getElementById("dumpsterModeBanner").textContent = "MODE: ADD NEW DUMPSTER";
+      document.getElementById("dLocation").value = "";
+      document.getElementById("dWard").value = state.wards[0] || "";
+      document.getElementById("dCapacity").value = "500.0";
+      document.getElementById("dLastCleared").value = todayISO();
+      setDumpsterFill(0);
+    }
+
+    function resetTruckForm() {
+      state.selectedTruckId = null;
+      document.getElementById("truckModeBanner").textContent = "MODE: REGISTER NEW TRUCK / DRIVER";
+      document.getElementById("tPlate").value = "";
+      document.getElementById("tDriver").value = "";
+      document.getElementById("tPhone").value = "";
+    }
+
+    function resetFilters() {
+      document.getElementById("searchBox").value = "";
+      document.getElementById("filterWard").value = "All Wards";
+      document.getElementById("filterDriver").value = "All Drivers";
+      document.getElementById("filterStatus").value = "All Statuses";
+      loadRosterOnly();
+    }
+
+    async function saveQuickFill() {
+      const dumpsterId = Number(document.getElementById("tripDumpster").value);
+      const fillPct = Number(document.getElementById("dispatchFillSpin").value);
+      if (!dumpsterId) return showToast("Select a dumpster first.", "warn");
+      try {
+        await api(`/api/dumpsters/${dumpsterId}/fill`, {
+          method: "PATCH",
+          body: JSON.stringify({ current_fill_pct: fillPct })
+        });
+        showToast(`Updated fill level to ${fillPct}%.`, "success");
+        if (fillPct >= 80) showToast(`CRITICAL ALERT: Dumpster #${dumpsterId} is at ${fillPct}%!`, "warn");
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function addTrip() {
+      try {
+        const payload = {
+          dumpster_id: Number(document.getElementById("tripDumpster").value),
+          truck_id: Number(document.getElementById("tripDriver").value),
+          trip_date: document.getElementById("tripDate").value,
+          waste_weight_collected: Number(document.getElementById("tripWeight").value),
+          status: document.getElementById("tripStatus").value
+        };
+        const res = await api("/api/trips", { method: "POST", body: JSON.stringify(payload) });
+        showToast(`Trip #${res.trip_id} scheduled.`, "success");
+        resetDispatchForm();
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function updateTrip() {
+      if (!state.selectedTripId) return showToast("Click a row in the Collection Roster first.", "warn");
+      try {
+        const payload = {
+          dumpster_id: Number(document.getElementById("tripDumpster").value),
+          truck_id: Number(document.getElementById("tripDriver").value),
+          trip_date: document.getElementById("tripDate").value,
+          waste_weight_collected: Number(document.getElementById("tripWeight").value),
+          status: document.getElementById("tripStatus").value
+        };
+        await api(`/api/trips/${state.selectedTripId}`, { method: "PUT", body: JSON.stringify(payload) });
+        showToast(`Trip #${state.selectedTripId} updated.`, "success");
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function deleteTrip() {
+      if (!state.selectedTripId) return showToast("Select a trip row to delete.", "warn");
+      const ok = await askConfirm("Confirm Delete Trip", `Permanently delete Collection Trip #${state.selectedTripId}?`);
+      if (!ok) return;
+      try {
+        await api(`/api/trips/${state.selectedTripId}`, { method: "DELETE" });
+        showToast(`Trip #${state.selectedTripId} deleted.`, "info");
+        resetDispatchForm();
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function markClearedFromDispatch() {
+      const dumpsterId = Number(document.getElementById("tripDumpster").value);
+      const truckId = Number(document.getElementById("tripDriver").value);
+      const weight = Number(document.getElementById("tripWeight").value);
+      const d = state.dumpsters.find((x) => x.dumpster_id === dumpsterId);
+      if (!d) return showToast("Select a dumpster first.", "warn");
+
+      const ok = await askConfirm(
+        "Confirm Dumpster Clearance",
+        `Mark '${d.location}' (${d.ward_no}) as CLEARED?\n\n• Fill level resets from ${d.current_fill_pct}% → 0%\n• Last cleared updates to ${todayISO()}\n• Trip status set to Completed`
+      );
+      if (!ok) return;
+      try {
+        const res = await api(`/api/dumpsters/${dumpsterId}/clear`, {
+          method: "POST",
+          body: JSON.stringify({
+            trip_id: state.selectedTripId,
+            truck_id: truckId || null,
+            collected_weight: weight > 0 ? weight : null
+          })
+        });
+        showToast(`Dumpster cleared! Logged ${res.weight_logged} kg (Trip #${res.trip_id || "N/A"}).`, "success");
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function addDumpster() {
+      try {
+        const payload = {
+          location: document.getElementById("dLocation").value,
+          ward_no: document.getElementById("dWard").value,
+          capacity_kg: Number(document.getElementById("dCapacity").value),
+          current_fill_pct: Number(document.getElementById("dumpsterFillSpin").value),
+          last_cleared: document.getElementById("dLastCleared").value
+        };
+        const res = await api("/api/dumpsters", { method: "POST", body: JSON.stringify(payload) });
+        showToast(`Dumpster #${res.dumpster_id} added.`, "success");
+        if (payload.current_fill_pct >= 80) showToast(`CRITICAL ALERT: '${payload.location}' is at ${payload.current_fill_pct}%!`, "warn");
+        resetDumpsterForm();
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function updateDumpster() {
+      if (!state.selectedDumpsterId) return showToast("Select a dumpster from Dumpsters Inventory first.", "warn");
+      try {
+        const payload = {
+          location: document.getElementById("dLocation").value,
+          ward_no: document.getElementById("dWard").value,
+          capacity_kg: Number(document.getElementById("dCapacity").value),
+          current_fill_pct: Number(document.getElementById("dumpsterFillSpin").value),
+          last_cleared: document.getElementById("dLastCleared").value
+        };
+        await api(`/api/dumpsters/${state.selectedDumpsterId}`, { method: "PUT", body: JSON.stringify(payload) });
+        showToast(`Dumpster #${state.selectedDumpsterId} updated.`, "success");
+        if (payload.current_fill_pct >= 80) showToast(`CRITICAL ALERT: '${payload.location}' is at ${payload.current_fill_pct}%!`, "warn");
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function markClearedFromDumpster() {
+      if (!state.selectedDumpsterId) return showToast("Select a dumpster from Dumpsters Inventory first.", "warn");
+      const d = state.dumpsters.find((x) => x.dumpster_id === state.selectedDumpsterId);
+      const ok = await askConfirm("Confirm Dumpster Clearance", `Mark '${d.location}' as CLEARED (reset fill to 0%)?`);
+      if (!ok) return;
+      try {
+        const truckId = Number(document.getElementById("tripDriver").value) || null;
+        await api(`/api/dumpsters/${state.selectedDumpsterId}/clear`, {
+          method: "POST",
+          body: JSON.stringify({ truck_id: truckId })
+        });
+        showToast(`Dumpster #${state.selectedDumpsterId} cleared!`, "success");
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function deleteDumpster() {
+      if (!state.selectedDumpsterId) return showToast("Select a dumpster from Dumpsters Inventory first.", "warn");
+      const ok = await askConfirm("Confirm Delete Dumpster", `Delete Dumpster #${state.selectedDumpsterId} and any linked trips?`);
+      if (!ok) return;
+      try {
+        await api(`/api/dumpsters/${state.selectedDumpsterId}?cascade=1`, { method: "DELETE" });
+        showToast(`Dumpster #${state.selectedDumpsterId} deleted.`, "info");
+        resetDumpsterForm();
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function addTruck() {
+      try {
+        const payload = {
+          plate_no: document.getElementById("tPlate").value,
+          driver_name: document.getElementById("tDriver").value,
+          phone: document.getElementById("tPhone").value
+        };
+        const res = await api("/api/trucks", { method: "POST", body: JSON.stringify(payload) });
+        showToast(`Truck #${res.truck_id} registered.`, "success");
+        resetTruckForm();
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function updateTruck() {
+      if (!state.selectedTruckId) return showToast("Select a truck from Fleet & Drivers first.", "warn");
+      try {
+        const payload = {
+          plate_no: document.getElementById("tPlate").value,
+          driver_name: document.getElementById("tDriver").value,
+          phone: document.getElementById("tPhone").value
+        };
+        await api(`/api/trucks/${state.selectedTruckId}`, { method: "PUT", body: JSON.stringify(payload) });
+        showToast(`Truck #${state.selectedTruckId} updated.`, "success");
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    async function deleteTruck() {
+      if (!state.selectedTruckId) return showToast("Select a truck from Fleet & Drivers first.", "warn");
+      const ok = await askConfirm("Confirm Delete Truck", `Remove Truck #${state.selectedTruckId} and any assigned trips?`);
+      if (!ok) return;
+      try {
+        await api(`/api/trucks/${state.selectedTruckId}?cascade=1`, { method: "DELETE" });
+        showToast(`Truck #${state.selectedTruckId} removed.`, "info");
+        resetTruckForm();
+        await refreshAll();
+      } catch (err) { showToast(err.message, "error"); }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      setupTabs("leftTabs");
+      setupTabs("rightTabs");
+      setDispatchFill = bindFillPair("dispatchFillRange", "dispatchFillSpin", "dispatchFillIndicator");
+      setDumpsterFill = bindFillPair("dumpsterFillRange", "dumpsterFillSpin", "dumpsterFillIndicator");
+
+      document.getElementById("tripDate").value = todayISO();
+      document.getElementById("dLastCleared").value = todayISO();
+
+      document.getElementById("tripDumpster").addEventListener("change", syncDispatchFromDumpster);
+      document.getElementById("tripDriver").addEventListener("change", syncDispatchDriverFields);
+
+      document.querySelectorAll("#rosterTable th[data-col]").forEach((th) => {
+        th.addEventListener("click", () => {
+          const col = th.dataset.col;
+          if (state.sortCol === col) state.sortDesc = !state.sortDesc;
+          else { state.sortCol = col; state.sortDesc = false; }
+          renderRoster();
+        });
+      });
+
+      refreshAll();
+    });
+  </script>
+</body>
+</html>
